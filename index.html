@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ドアをかえてみる？ ― モンティ・ホール・ラボ</title>
+<meta name="description" content="3つのドアのゲームを体験し、自動シミュレーションで「かえると約2/3、かえないと約1/3」を体感できる、モンティ・ホール問題のシミュレーター。ドア100個バージョンも。">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:title" content="ドアをかえてみる？ ― モンティ・ホール・ラボ">
+<meta property="og:description" content="かえる？ かえない？ モンティ・ホール問題を体験とシミュレーションで確かめるアプリ。">
+<meta property="og:image" content="og-image.png">
+<meta property="og:type" content="website">
+<style>
+  :root{ --ink:#26202e; --bg:#f4f1fa; --card:#fffdf8; --brand:#5b3a8e; --brand2:#8a63c9; --gold:#d9a441; --accent:#2e7d4f; --bad:#b0483e; --line:#ddd2ee; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{ font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif; background:var(--bg); color:var(--ink); font-size:17px; line-height:1.55; }
+  .frac{ display:inline-flex; flex-direction:column; text-align:center; vertical-align:middle; font-family:"Times New Roman",serif; font-style:normal; line-height:1.05; margin:0 .12em; }
+  .frac .num{ border-bottom:2px solid currentColor; padding:0 .18em; }
+  .frac .den{ padding:0 .18em; }
+  header.top{ display:flex; align-items:center; justify-content:space-between; padding:10px 14px; background:#3d2566; color:#fff; }
+  header.top .t{ font-weight:800; font-size:17px; }
+  header.top button{ background:rgba(255,255,255,.16); color:#fff; border:1.5px solid rgba(255,255,255,.5); border-radius:9px; padding:7px 12px; font-size:15px; font-weight:700; }
+  main{ max-width:640px; margin:0 auto; padding:14px 12px 40px; }
+  .screen{ display:none; }
+  .screen.on{ display:block; }
+  .card{ background:var(--card); border:1.5px solid var(--line); border-radius:16px; padding:16px; margin:0 0 14px; box-shadow:0 2px 8px rgba(70,40,120,.07); }
+  h2{ font-size:21px; margin:2px 0 10px; }
+  .btn{ display:inline-block; background:var(--brand); color:#fff; border:none; border-radius:12px; padding:13px 20px; font-size:18px; font-weight:800; cursor:pointer; margin:4px 4px 4px 0; }
+  .btn.sub{ background:#fff; color:var(--brand); border:2px solid var(--brand2); }
+  .btn.gold{ background:var(--gold); color:#3a2a00; }
+  .btn.on{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  .btn:disabled{ opacity:.45; }
+  .btn.sm{ padding:9px 14px; font-size:16px; }
+  .btn.big{ font-size:21px; padding:16px 22px; flex:1; }
+  .row{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+  .small{ font-size:14px; color:#5d5470; }
+  nav.tabs{ display:flex; gap:6px; flex-wrap:wrap; margin:0 0 14px; }
+  nav.tabs .btn{ flex:1; min-width:86px; }
+  /* title */
+  #scr-title{ text-align:center; }
+  #scr-title .big{ font-size:32px; font-weight:900; color:#3d2566; margin:8px 0 2px; }
+  #scr-title .sub{ font-size:18px; font-weight:700; color:var(--brand); }
+  #scr-title .q{ font-size:19px; font-weight:700; margin:12px 0; }
+  /* doors */
+  .doors{ display:flex; justify-content:center; gap:14px; margin:10px 0; }
+  .door{ position:relative; width:104px; height:168px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .door .frame{ position:absolute; inset:0; background:#6b4a2a; border-radius:10px 10px 4px 4px; }
+  .door .inside{ position:absolute; inset:8px; background:#241a12; border-radius:6px 6px 2px 2px; display:flex; align-items:center; justify-content:center; }
+  .door .panel{ position:absolute; inset:8px; background:linear-gradient(135deg,#a4713a,#8a5a24); border-radius:6px 6px 2px 2px; transform-origin:left center; transition:transform .8s ease; display:flex; align-items:center; justify-content:center; }
+  .door .panel::after{ content:""; position:absolute; right:9px; top:50%; width:9px; height:9px; margin-top:-4px; border-radius:50%; background:var(--gold); }
+  .door .num{ position:absolute; top:-12px; left:50%; transform:translateX(-50%); background:var(--brand); color:#fff; font-weight:900; font-size:15px; border-radius:999px; padding:2px 11px; z-index:3; }
+  .door.open .panel{ transform:perspective(300px) rotateY(-72deg); }
+  .door.picked .frame{ outline:4px solid var(--gold); outline-offset:2px; }
+  .door.final .frame{ outline:4px solid var(--accent); outline-offset:2px; }
+  .door .tag{ position:absolute; bottom:-24px; left:0; right:0; text-align:center; font-size:13.5px; font-weight:800; }
+  /* grid doors (10/100) */
+  .gdoors{ display:grid; gap:5px; margin:10px 0; }
+  .gdoor{ position:relative; aspect-ratio:3/4.4; background:linear-gradient(135deg,#a4713a,#8a5a24); border-radius:4px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:15px; }
+  .gdoor.open{ background:#241a12; cursor:default; }
+  .gdoor.picked{ outline:3px solid var(--gold); outline-offset:1px; }
+  .gdoor.final{ outline:3px solid var(--accent); outline-offset:1px; }
+  .gdoor.car{ background:#fdf3d0; }
+  /* host */
+  .hostRow{ display:flex; gap:10px; align-items:flex-start; margin:10px 0; }
+  .bubble{ flex:1; background:#fdf3e0; border:1.5px solid var(--gold); border-radius:12px; padding:10px 12px; font-size:16.5px; font-weight:700; }
+  .tally{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .tally .box{ border-radius:12px; padding:10px; text-align:center; border:1.5px solid var(--line); background:#f8f5ff; }
+  .tally .box .v{ font-size:23px; font-weight:900; color:var(--brand); }
+  /* sim */
+  .simnums{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0; }
+  .simnum{ border-radius:12px; padding:10px; text-align:center; border:2px solid var(--brand2); background:#f8f5ff; }
+  .simnum.stay{ border-color:#7a7f8a; }
+  .simnum .v{ font-size:26px; font-weight:900; }
+  #graph{ width:100%; height:auto; background:#fff; border:1.5px solid var(--line); border-radius:12px; }
+  .ticker{ font-size:19px; letter-spacing:2px; min-height:30px; word-break:break-all; }
+  /* why table */
+  table.cases{ border-collapse:collapse; width:100%; font-size:14.5px; }
+  table.cases th, table.cases td{ border:1.5px solid var(--line); padding:7px 5px; text-align:center; }
+  table.cases .win{ background:#e3f2e7; font-weight:800; }
+  table.cases .lose{ background:#f7e8e6; }
+  .choice{ display:block; width:100%; text-align:left; margin:6px 0; }
+  .choice.good{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  .choice.bad{ background:var(--bad); color:#fff; border-color:var(--bad); }
+  .explain{ background:#eef6f0; border:1.5px solid var(--accent); border-radius:12px; padding:10px 12px; font-size:16px; }
+  footer{ text-align:center; color:#5d5470; font-size:13px; padding:0 12px 26px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="t">モンティ・ホール・ラボ</div>
+  <button id="soundBtn" onclick="toggleSound()">🔔 音 オン</button>
+</header>
+<main>
+  <!-- title -->
+  <section id="scr-title" class="screen on">
+    <div id="titleArt" style="display:flex;justify-content:center"></div>
+    <div class="big">ドアをかえてみる？</div>
+    <div class="sub">― モンティ・ホール・ラボ ―</div>
+    <p class="q">3つのドア、車は1つ。司会者がはずれを開けたら、<br>ドアをかえた方が、本当に得なの？</p>
+    <button class="btn" style="font-size:21px;padding:16px 34px" onclick="startApp()">▶ はじめる</button>
+    <p class="small">数学の絵本 第92話「ドアをかえてみる？」とセットのシミュレーターです。</p>
+  </section>
+
+  <!-- play -->
+  <section id="scr-play" class="screen">
+    <nav class="tabs">
+      <button class="btn on" onclick="show('play')">体験する</button>
+      <button class="btn sub" onclick="show('sim')">シミュレーション</button>
+      <button class="btn sub" onclick="show('why')">なぜ？</button>
+      <button class="btn sub" onclick="show('quiz')">クイズ</button>
+    </nav>
+    <div class="card">
+      <div class="row" style="justify-content:center">
+        <span class="small" style="font-weight:700">ドアの数</span>
+        <span id="doorCountBtns"></span>
+      </div>
+      <div class="hostRow">
+        <div id="hostFace"></div>
+        <div class="bubble" id="hostTalk">ドアを1つ選んでください。1つのドアの向こうに車、残りはヤギです。</div>
+      </div>
+      <div id="doorStage"></div>
+      <div class="row" id="decideRow" style="display:none;margin-top:30px">
+        <button class="btn big gold" onclick="decide(true)">🔀 かえる</button>
+        <button class="btn big sub" onclick="decide(false)">📌 かえない</button>
+      </div>
+      <div id="resultBox" style="margin-top:30px"></div>
+      <div class="row" style="justify-content:center;margin-top:8px">
+        <button class="btn" id="againBtn" onclick="newGame()" style="display:none">もう一度あそぶ</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>あなたの記録（体験モード）</h2>
+      <div class="tally">
+        <div class="box"><div>かえたとき</div><div class="v" id="tallySwitch">0勝 0敗</div><div id="tallySwitchPct" class="small">―</div></div>
+        <div class="box"><div>かえないとき</div><div class="v" id="tallyStay">0勝 0敗</div><div id="tallyStayPct" class="small">―</div></div>
+      </div>
+      <p class="small">理論上の勝率は、かえると <span class="frac"><span class="num">2</span><span class="den">3</span></span>（約66.7%）、かえないと <span class="frac"><span class="num">1</span><span class="den">3</span></span>（約33.3%）です。回数を重ねると近づいていきます。</p>
+    </div>
+  </section>
+
+  <!-- sim -->
+  <section id="scr-sim" class="screen">
+    <nav class="tabs">
+      <button class="btn sub" onclick="show('play')">体験する</button>
+      <button class="btn on" onclick="show('sim')">シミュレーション</button>
+      <button class="btn sub" onclick="show('why')">なぜ？</button>
+      <button class="btn sub" onclick="show('quiz')">クイズ</button>
+    </nav>
+    <div class="card">
+      <h2>たくさん試す</h2>
+      <div class="row">
+        <span class="small" style="font-weight:700">作戦</span>
+        <span id="simStrategyBtns">
+          <button class="btn sm" data-st="both" onclick="setSimStrategy('both')">両方を比べる</button>
+          <button class="btn sub sm" data-st="switch" onclick="setSimStrategy('switch')">かえる</button>
+          <button class="btn sub sm" data-st="stay" onclick="setSimStrategy('stay')">かえない</button>
+        </span>
+      </div>
+      <div class="row">
+        <span class="small" style="font-weight:700">回数</span>
+        <span id="simCountBtns">
+          <button class="btn sub sm" data-n="100" onclick="setSimCount(100)">100回</button>
+          <button class="btn sm" data-n="1000" onclick="setSimCount(1000)">1000回</button>
+          <button class="btn sub sm" data-n="10000" onclick="setSimCount(10000)">10000回</button>
+        </span>
+        <span class="small" style="font-weight:700;margin-left:6px">速さ</span>
+        <span id="simSpeedBtns">
+          <button class="btn sm" data-sp="fast" onclick="setSimSpeed('fast')">速い</button>
+          <button class="btn sub sm" data-sp="slow" onclick="setSimSpeed('slow')">ゆっくり</button>
+        </span>
+      </div>
+      <div class="row"><button class="btn" id="simRunBtn" onclick="runSim()">▶ スタート</button>
+      <span class="small" id="simProg"></span></div>
+      <div class="ticker" id="simTicker"></div>
+      <div class="simnums">
+        <div class="simnum" id="simBoxSwitch"><div>かえる作戦</div><div class="v" id="simSwitchV">―</div><div class="small">理論値 66.7%</div></div>
+        <div class="simnum stay" id="simBoxStay"><div>かえない作戦</div><div class="v" id="simStayV">―</div><div class="small">理論値 33.3%</div></div>
+      </div>
+      <canvas id="graph" width="560" height="300"></canvas>
+      <p class="small">折れ線は「その時点までの勝率」。横の目安線は <span class="frac"><span class="num">2</span><span class="den">3</span></span>（66.7%）と <span class="frac"><span class="num">1</span><span class="den">3</span></span>（33.3%）。回数が増えるほど、それぞれの線に近づいていきます。</p>
+    </div>
+  </section>
+
+  <!-- why -->
+  <section id="scr-why" class="screen">
+    <nav class="tabs">
+      <button class="btn sub" onclick="show('play')">体験する</button>
+      <button class="btn sub" onclick="show('sim')">シミュレーション</button>
+      <button class="btn on" onclick="show('why')">なぜ？</button>
+      <button class="btn sub" onclick="show('quiz')">クイズ</button>
+    </nav>
+    <div class="card">
+      <h2>9通り、ぜんぶ数える</h2>
+      <p>車の場所（3通り）× 最初に選ぶドア（3通り）で、全部で9通りしかありません。司会者がどのはずれを開けるかは、結果に影響しません。</p>
+      <div id="caseTable"></div>
+      <p>数えてみると、<b>かえて当たるのは9通り中6通り</b>、かえないで当たるのは3通り。だから確率は <span class="frac"><span class="num">6</span><span class="den">9</span></span> ＝ <span class="frac"><span class="num">2</span><span class="den">3</span></span> と <span class="frac"><span class="num">3</span><span class="den">9</span></span> ＝ <span class="frac"><span class="num">1</span><span class="den">3</span></span> になります。</p>
+      <div class="explain">コツは「最初に選んだドアが当たりなのは <span class="frac"><span class="num">1</span><span class="den">3</span></span> だけ」ということ。残りの <span class="frac"><span class="num">2</span><span class="den">3</span></span> は、車はもう一方のドアにあります。司会者ははずれを消してくれるので、その「もう一方」が丸ごと残るのです。</div>
+    </div>
+    <div class="card">
+      <h2>ドアが100個だったら？</h2>
+      <p>最初に当たる確率は <span class="frac"><span class="num">1</span><span class="den">100</span></span>。司会者がはずれ98個を全部開けて消してくれると、残った1つのドアに「当たりらしさ」が集まります。かえると当たる確率は <span class="frac"><span class="num">99</span><span class="den">100</span></span>。体験モードでドアの数を100個にして、ぜひ確かめてください。</p>
+      <p class="small">※ この話が成り立つ前提：司会者は車の場所を知っていて、必ずはずれのドアを開け、必ず「かえますか？」と聞きます。</p>
+    </div>
+  </section>
+
+  <!-- quiz -->
+  <section id="scr-quiz" class="screen">
+    <nav class="tabs">
+      <button class="btn sub" onclick="show('play')">体験する</button>
+      <button class="btn sub" onclick="show('sim')">シミュレーション</button>
+      <button class="btn sub" onclick="show('why')">なぜ？</button>
+      <button class="btn on" onclick="show('quiz')">クイズ</button>
+    </nav>
+    <div class="card" id="quizBox"></div>
+  </section>
+</main>
+<footer>ドアをかえてみる？ ― モンティ・ホール・ラボ</footer>
+
+<script>
+"use strict";
+/* ================= core logic (verified) ================= */
+function ri(n){ return Math.floor(Math.random()*n); }
+function otherDoor(nDoors, pick, car){
+  if(pick !== car) return car;
+  let o; do { o = ri(nDoors); } while(o === pick);
+  return o;
+}
+function playOne(nDoors, strategy){
+  const car = ri(nDoors), pick = ri(nDoors);
+  const other = otherDoor(nDoors, pick, car);
+  const final = strategy === "switch" ? other : pick;
+  return final === car;
+}
+function simulate(nDoors, strategy, trials){
+  let w = 0;
+  for(let i = 0; i < trials; i++) if(playOne(nDoors, strategy)) w++;
+  return w;
+}
+/* ================= audio (proven audible band) ================= */
+let S = { sound: true };
+let AC = null;
+function ac(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(AC && AC.state === "suspended") AC.resume(); return AC; }
+function tone(freq, t0, dur, type, vol){
+  if(!S.sound) return; const c = ac(); if(!c) return;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type || "triangle"; o.frequency.value = freq;
+  const st = c.currentTime + t0;
+  g.gain.setValueAtTime(0.0001, st);
+  g.gain.exponentialRampToValueAtTime(vol || 0.22, st + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+  o.connect(g); g.connect(c.destination); o.start(st); o.stop(st + dur + 0.05);
+}
+function sndDoor(){ tone(700, 0, 0.12, "sine", 0.14); tone(980, 0.08, 0.14, "sine", 0.14); tone(1310, 0.16, 0.18, "sine", 0.15); }
+function sndGoat(){ tone(880, 0, 0.10, "square", 0.07); tone(784, 0.11, 0.10, "square", 0.07); tone(880, 0.22, 0.16, "square", 0.07); }
+function sndFanfare(){ [1318, 1568, 2093].forEach((f, i) => tone(f, i * 0.11, 0.26, "triangle", 0.24)); }
+function sndBad(){ tone(620, 0, 0.2, "sine", 0.16); }
+function sndPick(){ tone(1250, 0, 0.1, "triangle", 0.2); }
+function toggleSound(){ S.sound = !S.sound; document.getElementById("soundBtn").textContent = S.sound ? "🔔 音 オン" : "🔕 音 オフ"; if(S.sound) sndPick(); }
+/* ================= art ================= */
+function carSVG(size){
+  return `<svg viewBox="0 0 100 70" width="${size}" aria-label="車"><rect x="8" y="34" width="84" height="20" rx="7" fill="#d23b2e"/><path d="M22 34 L32 16 L66 16 L78 34 Z" fill="#e8604c"/><rect x="36" y="20" width="12" height="11" fill="#bfe6f5"/><rect x="52" y="20" width="12" height="11" fill="#bfe6f5"/><circle cx="28" cy="54" r="8" fill="#26202e"/><circle cx="72" cy="54" r="8" fill="#26202e"/><circle cx="28" cy="54" r="3.5" fill="#cfd6dd"/><circle cx="72" cy="54" r="3.5" fill="#cfd6dd"/></svg>`;
+}
+function goatSVG(size){
+  return `<svg viewBox="0 0 100 70" width="${size}" aria-label="ヤギ"><ellipse cx="42" cy="44" rx="24" ry="15" fill="#f2ede2"/><circle cx="72" cy="30" r="12" fill="#f2ede2"/><path d="M64 20 Q58 6 50 10 Q58 14 60 24 Z" fill="#cbbfa5"/><path d="M78 19 Q82 6 90 9 Q82 14 81 24 Z" fill="#cbbfa5"/><ellipse cx="62" cy="28" rx="4" ry="6" fill="#e3dac6" transform="rotate(-24 62 28)"/><circle cx="76" cy="28" r="2.2" fill="#26202e"/><circle cx="84" cy="34" r="1.8" fill="#26202e"/><path d="M70 40 Q74 48 80 44" stroke="#cbbfa5" stroke-width="3" fill="none"/><rect x="28" y="54" width="5" height="11" fill="#e3dac6"/><rect x="52" y="54" width="5" height="11" fill="#e3dac6"/><path d="M18 40 Q10 34 14 28" stroke="#e3dac6" stroke-width="4" fill="none"/></svg>`;
+}
+function hostSVG(){
+  return `<svg viewBox="0 0 70 84" width="62" aria-label="司会者"><circle cx="35" cy="16" r="12" fill="#f2c894"/><path d="M14 14 Q35 -4 56 14 L56 8 Q35 -8 14 8 Z" fill="#3d2566"/><rect x="20" y="30" width="30" height="38" rx="6" fill="#5b3a8e"/><rect x="31" y="30" width="8" height="38" fill="#fff"/><path d="M35 34 L31 42 L35 52 L39 42 Z" fill="#d23b2e"/><rect x="6" y="66" width="58" height="6" rx="3" fill="#d9a441"/></svg>`;
+}
+/* ================= screens ================= */
+function show(name){
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("on"));
+  document.getElementById("scr-" + name).classList.add("on");
+  window.scrollTo(0, 0);
+  if(name === "quiz") startQuiz();
+}
+function startApp(){ sndPick(); show("play"); }
+/* ================= experience mode ================= */
+let G = null;
+let tally = { switch: { w: 0, l: 0 }, stay: { w: 0, l: 0 } };
+let doorCount = 3;
+function setDoorCount(n){
+  doorCount = n;
+  document.querySelectorAll("#doorCountBtns .btn").forEach(b => {
+    const on = +b.dataset.n === n;
+    b.className = "btn sm" + (on ? "" : " sub");
+  });
+  newGame();
+}
+function renderDoorCountBtns(){
+  document.getElementById("doorCountBtns").innerHTML = [3, 10, 100].map(n =>
+    `<button class="btn sm${n === doorCount ? "" : " sub"}" data-n="${n}" onclick="setDoorCount(${n})">${n}個</button>`).join("");
+}
+function newGame(){
+  G = { n: doorCount, car: ri(doorCount), pick: null, other: null, opened: new Set(), phase: "pick", final: null };
+  document.getElementById("decideRow").style.display = "none";
+  document.getElementById("againBtn").style.display = "none";
+  document.getElementById("resultBox").innerHTML = "";
+  setTalk("ドアを1つ選んでください。1つのドアの向こうに車、残りはヤギです。");
+  renderDoors();
+}
+function setTalk(t){ document.getElementById("hostTalk").textContent = t; }
+function renderDoors(){
+  const st = document.getElementById("doorStage");
+  if(G.n === 3){
+    st.innerHTML = `<div class="doors">` + [0, 1, 2].map(i => doorHTML(i)).join("") + `</div>`;
+  } else {
+    const cols = G.n === 10 ? 5 : 10;
+    st.innerHTML = `<div class="gdoors" style="grid-template-columns:repeat(${cols},1fr)">` + Array.from({ length: G.n }, (_, i) => gdoorHTML(i)).join("") + `</div>`;
+  }
+}
+function doorInner(i){
+  if(!G.opened.has(i) && G.phase !== "reveal") return "";
+  return G.car === i ? carSVG(64) : goatSVG(64);
+}
+function doorHTML(i){
+  const cls = ["door"];
+  if(G.opened.has(i) || G.phase === "reveal") cls.push("open");
+  if(G.pick === i) cls.push("picked");
+  if(G.final === i && G.phase === "reveal") cls.push("final");
+  const tag = G.pick === i ? `<div class="tag">あなたの選択</div>` : (G.final === i && G.phase === "reveal" ? `<div class="tag">最終決定</div>` : "");
+  return `<div class="${cls.join(" ")}" data-door="${i}" onclick="pickDoor(${i})"><div class="frame"></div><div class="inside">${doorInner(i)}</div><div class="panel"></div><div class="num">${i + 1}</div>${tag}</div>`;
+}
+function gdoorHTML(i){
+  const cls = ["gdoor"];
+  const isOpen = G.opened.has(i) || G.phase === "reveal";
+  if(isOpen) cls.push("open");
+  if(G.pick === i) cls.push("picked");
+  if(G.final === i && G.phase === "reveal") cls.push("final");
+  if(G.phase === "reveal" && G.car === i) cls.push("car");
+  let inner = "";
+  if(isOpen) inner = G.car === i ? carSVG(26) : goatSVG(26);
+  return `<div class="${cls.join(" ")}" data-door="${i}" onclick="pickDoor(${i})">${inner}</div>`;
+}
+function pickDoor(i){
+  if(!G || G.phase !== "pick") return;
+  G.pick = i;
+  sndPick();
+  renderDoors();
+  setTalk(`${i + 1}番のドアですね。では、はずれのドアを開けます…`);
+  G.phase = "host";
+  setTimeout(hostOpen, 750);
+}
+function hostOpen(){
+  G.other = otherDoor(G.n, G.pick, G.car);
+  for(let d = 0; d < G.n; d++){
+    if(d !== G.pick && d !== G.other) G.opened.add(d);
+  }
+  G.phase = "decide";
+  sndDoor();
+  setTimeout(sndGoat, 350);
+  renderDoors();
+  const openedCount = G.opened.size;
+  setTalk(G.n === 3
+    ? `${[...G.opened][0] + 1}番はヤギでした。さて、ドアをかえますか？ それとも、かえませんか？`
+    : `はずれのドアを ${openedCount} 個、全部開けました。閉まっているのは、あなたのドアと、もう1つだけ。ドアをかえますか？`);
+  document.getElementById("decideRow").style.display = "flex";
+}
+function decide(switchDoor){
+  if(!G || G.phase !== "decide") return;
+  G.phase = "reveal";
+  G.final = switchDoor ? G.other : G.pick;
+  const win = G.final === G.car;
+  document.getElementById("decideRow").style.display = "none";
+  renderDoors();
+  const key = switchDoor ? "switch" : "stay";
+  if(win) tally[key].w++; else tally[key].l++;
+  renderTally();
+  let why;
+  if(!switchDoor) why = win ? "最初に当たりを引いていました。その確率は 1/3 です。" : "最初に選んだドアはヤギでした。車は残りのドアにあったので、かえていれば当たりでした。";
+  else why = win ? "最初に選んだドアはヤギでした（その確率は 2/3）。司会者がはずれを消してくれたので、かえて正解です。" : "最初に当たりを引いていたので、かえるとはずれてしまいました。その確率は 1/3 です。";
+  document.getElementById("resultBox").innerHTML =
+    `<div class="explain" style="${win ? "" : "background:#f7e8e6;border-color:#b0483e"}"><b>${win ? "🎉 車です！当たり！" : "🐐 ヤギでした…"}</b><br>${why}</div>`;
+  setTalk(win ? "おめでとうございます！" : "残念…。もう一度どうぞ。");
+  if(win) sndFanfare(); else sndBad();
+  document.getElementById("againBtn").style.display = "inline-block";
+}
+function renderTally(){
+  for(const key of ["switch", "stay"]){
+    const t = tally[key], tot = t.w + t.l;
+    document.getElementById(key === "switch" ? "tallySwitch" : "tallyStay").textContent = `${t.w}勝 ${t.l}敗`;
+    document.getElementById(key === "switch" ? "tallySwitchPct" : "tallyStayPct").textContent =
+      tot ? `勝率 ${(t.w / tot * 100).toFixed(1)}%（${tot}回）` : "―";
+  }
+}
+/* ================= simulation mode ================= */
+let simCfg = { strategy: "both", count: 1000, speed: "fast" };
+let simRunning = false;
+function setSimStrategy(v){
+  simCfg.strategy = v;
+  document.querySelectorAll("#simStrategyBtns .btn").forEach(b => b.className = "btn sm" + (b.dataset.st === v ? "" : " sub"));
+}
+function setSimCount(v){
+  simCfg.count = v;
+  document.querySelectorAll("#simCountBtns .btn").forEach(b => b.className = "btn sm" + (+b.dataset.n === v ? "" : " sub"));
+}
+function setSimSpeed(v){
+  simCfg.speed = v;
+  document.querySelectorAll("#simSpeedBtns .btn").forEach(b => b.className = "btn sm" + (b.dataset.sp === v ? "" : " sub"));
+}
+function runSim(){
+  if(simRunning) return;
+  simRunning = true;
+  const btn = document.getElementById("simRunBtn");
+  btn.disabled = true;
+  const total = simCfg.count;
+  const both = simCfg.strategy === "both";
+  const strategies = both ? ["switch", "stay"] : [simCfg.strategy];
+  const state = { i: 0, wins: { switch: 0, stay: 0 }, series: { switch: [], stay: [] }, ticker: [] };
+  const batch = simCfg.speed === "fast" ? Math.max(1, Math.round(total / 40)) : Math.max(1, Math.round(total / 200));
+  document.getElementById("simTicker").textContent = "";
+  function step(){
+    const upto = Math.min(total, state.i + batch);
+    for(; state.i < upto; state.i++){
+      let lastWin = null;
+      for(const st of strategies){ const w = playOne(3, st); if(w) state.wins[st]++; if(st === strategies[0]) lastWin = w; }
+      if(state.i % Math.max(1, Math.floor(total / 60)) === 0 || state.i === total - 1){
+        for(const st of strategies) state.series[st].push([state.i + 1, state.wins[st] / (state.i + 1)]);
+      }
+      if(simCfg.speed === "slow"){ state.ticker.push(lastWin ? "🚗" : "🐐"); if(state.ticker.length > 24) state.ticker.shift(); }
+    }
+    if(simCfg.speed === "slow") document.getElementById("simTicker").textContent = state.ticker.join("");
+    document.getElementById("simProg").textContent = `${state.i} / ${total} 回`;
+    updateSimNums(state, strategies);
+    drawGraph(state, strategies);
+    if(state.i < total){ setTimeout(step, simCfg.speed === "fast" ? 30 : 60); }
+    else {
+      simRunning = false; btn.disabled = false;
+      const sw = strategies.includes("switch") ? state.wins.switch / total : null;
+      if(sw !== null && sw > 0.6) sndFanfare();
+      document.getElementById("simProg").textContent = `おわり（${total}回）`;
+    }
+  }
+  step();
+}
+function updateSimNums(state, strategies){
+  const total = Math.max(1, state.i);
+  document.getElementById("simSwitchV").textContent = strategies.includes("switch") ? `${state.wins.switch}勝（${(state.wins.switch / total * 100).toFixed(1)}%）` : "―";
+  document.getElementById("simStayV").textContent = strategies.includes("stay") ? `${state.wins.stay}勝（${(state.wins.stay / total * 100).toFixed(1)}%）` : "―";
+}
+function drawGraph(state, strategies){
+  const cv = document.getElementById("graph"), x = cv.getContext("2d");
+  const W = cv.width, H = cv.height, padL = 44, padR = 10, padT = 12, padB = 26;
+  x.clearRect(0, 0, W, H);
+  const X = i => padL + (W - padL - padR) * (i / simCfg.count);
+  const Y = v => padT + (H - padT - padB) * (1 - v);
+  x.font = "12px sans-serif"; x.fillStyle = "#5d5470";
+  for(const v of [0, 1 / 3, 2 / 3, 1]){
+    x.strokeStyle = v === 2 / 3 ? "#2e7d4f" : v === 1 / 3 ? "#7a7f8a" : "#e5ddf2";
+    x.setLineDash(v === 0 || v === 1 ? [] : [5, 4]);
+    x.beginPath(); x.moveTo(padL, Y(v)); x.lineTo(W - padR, Y(v)); x.stroke();
+    x.fillText((v * 100).toFixed(0) + "%", 6, Y(v) + 4);
+  }
+  x.setLineDash([]);
+  x.fillText("0", padL - 4, H - 8);
+  x.fillText(simCfg.count + "回", W - padR - 34, H - 8);
+  const cols = { switch: "#5b3a8e", stay: "#9aa0aa" };
+  for(const st of strategies){
+    const ser = state.series[st];
+    if(ser.length < 2) continue;
+    x.strokeStyle = cols[st]; x.lineWidth = 2.4; x.beginPath();
+    ser.forEach(([i, v], k) => { const px = X(i), py = Y(v); if(k === 0) x.moveTo(px, py); else x.lineTo(px, py); });
+    x.stroke();
+  }
+  x.lineWidth = 1;
+}
+/* ================= why table ================= */
+function renderCases(){
+  let rows = "";
+  for(let car = 0; car < 3; car++){
+    for(let pick = 0; pick < 3; pick++){
+      const stayWin = pick === car, switchWin = pick !== car;
+      rows += `<tr><td>${car + 1}番</td><td>${pick + 1}番</td><td class="${stayWin ? "win" : "lose"}">${stayWin ? "当たり" : "はずれ"}</td><td class="${switchWin ? "win" : "lose"}">${switchWin ? "当たり" : "はずれ"}</td></tr>`;
+    }
+  }
+  document.getElementById("caseTable").innerHTML =
+    `<table class="cases"><tr><th>車の場所</th><th>最初の選択</th><th>かえないと</th><th>かえると</th></tr>${rows}</table>`;
+}
+/* ================= quiz ================= */
+const QUIZ = [
+  { q: "3つのドアで、ドアをかえたとき当たる確率は？", choices: ["2/3", "1/2", "1/3"], ans: 0, why: "かえると当たるのは9通り中6通り。2/3 です。" },
+  { q: "ドアが10個あり、司会者がはずれ8個を開けた。かえたとき当たる確率は？", choices: ["1/2", "9/10", "1/10"], ans: 1, why: "最初に当たる確率は 1/10 だけ。残りの 9/10 が、かえた先に集まります。" },
+  { q: "司会者が開けるドアは、どう決まりますか？", choices: ["ランダムに1つ", "当たりのこともある", "必ずはずれのドア"], ans: 2, why: "司会者は車の場所を知っていて、必ずはずれを開けます。これがこの問題の前提です。" },
+];
+let QZ = null;
+function startQuiz(){ QZ = { i: 0, score: 0, answered: false }; renderQuiz(); }
+function renderQuiz(){
+  const box = document.getElementById("quizBox");
+  if(QZ.i >= QUIZ.length){
+    box.innerHTML = `<h2>結果</h2><p style="font-size:22px;font-weight:900">${QUIZ.length}問中 ${QZ.score} 問 正解！</p><p>${QZ.score === 3 ? "バッチリです。「なぜ？」の9通りの表も見てみてください。" : "「なぜ？」の画面で、9通りの表を数えてみましょう。"}</p><button class="btn" onclick="startQuiz()">もう一度</button>`;
+    if(QZ.score === 3) sndFanfare();
+    return;
+  }
+  const q = QUIZ[QZ.i];
+  box.innerHTML = `<h2>クイズ ${QZ.i + 1}／${QUIZ.length}</h2><p style="font-size:19px;font-weight:700">${q.q}</p>` +
+    q.choices.map((c, i) => `<button class="btn sub choice" onclick="answerQuiz(this, ${i})">${c}</button>`).join("") +
+    `<p id="qWhy" style="font-weight:700"></p>`;
+}
+function answerQuiz(btn, i){
+  if(QZ.answered) return; QZ.answered = true;
+  const q = QUIZ[QZ.i];
+  document.querySelectorAll("#quizBox .choice").forEach((b, bi) => {
+    if(bi === q.ans) b.classList.add("good");
+    else if(b === btn) b.classList.add("bad");
+    b.disabled = true;
+  });
+  if(i === q.ans){ QZ.score++; sndGood(); } else sndBad();
+  document.getElementById("qWhy").textContent = (i === q.ans ? "⭕ 正解！ " : "❌ 残念。 ") + q.why;
+  const nb = document.createElement("button");
+  nb.className = "btn"; nb.textContent = QZ.i + 1 >= QUIZ.length ? "結果を見る" : "次の問題へ";
+  nb.onclick = () => { QZ.i++; QZ.answered = false; renderQuiz(); };
+  box_append(nb);
+}
+function box_append(el){ document.getElementById("quizBox").appendChild(el); }
+function sndGood(){ tone(1568, 0, 0.16, "triangle", 0.24); tone(2093, 0.10, 0.22, "triangle", 0.22); }
+/* ================= boot ================= */
+document.getElementById("hostFace").innerHTML = hostSVG();
+document.getElementById("titleArt").innerHTML =
+  `<div class="doors">` + [0, 1, 2].map(i =>
+    `<div class="door${i === 1 ? " open" : ""}"><div class="frame"></div><div class="inside">${i === 1 ? carSVG(64) : ""}</div><div class="panel"></div><div class="num">${i + 1}</div></div>`).join("") + `</div>`;
+renderDoorCountBtns();
+newGame();
+renderTally();
+renderCases();
+drawGraph({ series: { switch: [], stay: [] } }, []);
+</script>
+</body>
+</html>
